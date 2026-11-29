@@ -16,9 +16,10 @@ declare global {
         updateDownloaded: boolean;
       }>;
       auth: {
-        login: () => Promise<{ name?: string; email?: string; picture?: string }>;
+        login: () => Promise<{ name?: string; email?: string; picture?: string; tenantId?: string }>;
         logout: () => Promise<void>;
         getToken: () => Promise<string>;
+        getTenantId: () => Promise<string | null>;
         onSessionExpired: (callback: () => void) => () => void;
       };
     };

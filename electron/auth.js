@@ -6,9 +6,14 @@ const axios = require('axios');
 const Sentry = require('@sentry/electron/main');
 
 const REDIRECT_URI = 'electron-react-bill://callback';
-// offline_access asks Keycloak for a long-lived refresh token that survives the
-// SSO idle timeout, so a persisted session can be resumed days later.
-const SCOPE = 'openid profile email offline_access';
+// Must stay within the app client's allowed OAuth scopes in Cognito. Cognito
+// has no offline_access: the code flow always returns a refresh token, valid
+// for the app client's refresh token validity (30 days by default).
+const SCOPE = 'openid email profile';
+
+// Cognito access tokens can't carry custom attributes, so the tenant comes from
+// this user pool attribute in the ID token; the backend expects it as X-Tenant-Id.
+const TENANT_CLAIM = 'custom:tenant-id';
 
 // Encrypted-at-rest store for the refresh token so a session survives an app
 // restart. safeStorage keys off the OS keychain / DPAPI, so the file is only
@@ -30,10 +35,13 @@ function decodeIdToken(idToken) {
 }
 
 function createAuthManager({ getParentWindow, onSessionExpired }) {
-  const keycloakUrl = process.env.VITE_KEYCLOAK_URL;
-  const realm = process.env.VITE_KEYCLOAK_REALM;
-  const clientId = process.env.VITE_KEYCLOAK_CLIENT_ID;
-  const issuer = `${keycloakUrl}/realms/${realm}/protocol/openid-connect`;
+  // Hosted UI base, e.g. https://<prefix>.auth.<region>.amazoncognito.com
+  // (the cognitoHostedUiUrl stack output); its OAuth endpoints live under it.
+  const hostedUiUrl = (process.env.VITE_COGNITO_HOSTED_UI_URL ?? '').replace(/\/+$/, '');
+  const clientId = process.env.VITE_COGNITO_CLIENT_ID;
+  const authorizeEndpoint = `${hostedUiUrl}/oauth2/authorize`;
+  const tokenEndpoint = `${hostedUiUrl}/oauth2/token`;
+  const revokeEndpoint = `${hostedUiUrl}/oauth2/revoke`;
 
   // Access token + user live in memory; the refresh token is also mirrored to an
   // encrypted file (see persistSession) so a session resumes after a restart.
@@ -98,15 +106,21 @@ function createAuthManager({ getParentWindow, onSessionExpired }) {
     let user = session?.user ?? null;
     if (idToken) {
       const claims = decodeIdToken(idToken);
-      user = { name: claims.name, email: claims.email, picture: claims.picture };
+      const tenantId = claims[TENANT_CLAIM];
+      user = {
+        name: claims.name,
+        email: claims.email,
+        picture: claims.picture,
+        tenantId: tenantId != null ? String(tenantId) : undefined,
+      };
     }
 
     session = {
       accessToken,
       expiresAt: Date.now() + expiresIn * 1000,
       refreshToken: refreshToken ?? session?.refreshToken ?? null,
-      // 0 / missing means "no explicit expiry" — treat the refresh token as
-      // long-lived and let a failed refresh be the thing that ends the session.
+      // Cognito never sends refresh_expires_in, so the refresh token is treated
+      // as long-lived and a failed refresh is the thing that ends the session.
       refreshExpiresAt: refreshExpiresIn ? Date.now() + refreshExpiresIn * 1000 : Infinity,
       user,
     };
@@ -134,7 +148,7 @@ function createAuthManager({ getParentWindow, onSessionExpired }) {
 
     try {
       const response = await axios.post(
-        `${issuer}/token`,
+        tokenEndpoint,
         new URLSearchParams({
           grant_type: 'refresh_token',
           client_id: clientId,
@@ -143,7 +157,7 @@ function createAuthManager({ getParentWindow, onSessionExpired }) {
       );
       return applyTokenResponse(response.data);
     } catch (error) {
-      // The refresh token is expired, revoked, or the SSO session is gone —
+      // The refresh token is expired or revoked —
       // nothing left to do but force a fresh login.
       session = null;
       clearPersistedSession();
@@ -181,7 +195,7 @@ function createAuthManager({ getParentWindow, onSessionExpired }) {
       const codeChallenge = base64url(crypto.createHash('sha256').update(codeVerifier).digest());
       const state = base64url(crypto.randomBytes(16));
 
-      const authorizeUrl = new URL(`${issuer}/auth`);
+      const authorizeUrl = new URL(authorizeEndpoint);
       authorizeUrl.searchParams.set('response_type', 'code');
       authorizeUrl.searchParams.set('client_id', clientId);
       authorizeUrl.searchParams.set('redirect_uri', REDIRECT_URI);
@@ -236,7 +250,7 @@ function createAuthManager({ getParentWindow, onSessionExpired }) {
           }
 
           const response = await axios.post(
-            `${issuer}/token`,
+            tokenEndpoint,
             new URLSearchParams({
               grant_type: 'authorization_code',
               client_id: clientId,
@@ -278,7 +292,7 @@ function createAuthManager({ getParentWindow, onSessionExpired }) {
     });
   }
 
-  // Resume a persisted session if possible, otherwise open the Keycloak window.
+  // Resume a persisted session if possible, otherwise open the Cognito login window.
   async function login() {
     if (session) {
       return session.user;
@@ -317,13 +331,13 @@ function createAuthManager({ getParentWindow, onSessionExpired }) {
     session = null;
     clearPersistedSession();
 
-    // End the Keycloak session server-side too, otherwise the refresh token
-    // stays valid until it expires on its own.
+    // Revoke the refresh token (and the access tokens issued from it) server-side,
+    // otherwise it stays valid until it expires on its own.
     if (refreshToken) {
       try {
         await axios.post(
-          `${issuer}/logout`,
-          new URLSearchParams({ client_id: clientId, refresh_token: refreshToken }),
+          revokeEndpoint,
+          new URLSearchParams({ client_id: clientId, token: refreshToken }),
         );
       } catch (error) {
         Sentry.captureException(error, {
@@ -333,11 +347,12 @@ function createAuthManager({ getParentWindow, onSessionExpired }) {
       }
     }
 
-    // login() runs in Electron's persistent default session, so Keycloak's SSO
-    // cookie survives a plain in-memory logout and silently re-authenticates
-    // the next login() call. Remove it so the next login shows the real form.
+    // login() runs in Electron's persistent default session, so the hosted UI's
+    // session cookie survives a plain in-memory logout and silently
+    // re-authenticates the next login() call. Remove it so the next login shows
+    // the real form.
     try {
-      const cookieDomain = new URL(keycloakUrl).hostname;
+      const cookieDomain = new URL(hostedUiUrl).hostname;
       const cookies = await electronSession.defaultSession.cookies.get({ domain: cookieDomain });
       await Promise.all(
         cookies.map((cookie) =>
@@ -356,7 +371,11 @@ function createAuthManager({ getParentWindow, onSessionExpired }) {
     }
   }
 
-  return { login, logout, getToken };
+  function getTenantId() {
+    return session?.user?.tenantId ?? null;
+  }
+
+  return { login, logout, getToken, getTenantId };
 }
 
 module.exports = { createAuthManager };

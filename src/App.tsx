@@ -44,8 +44,8 @@ export default function App() {
     runLogin();
 
     // The main process fires this when a token refresh fails and the session is
-    // gone; re-run the login flow (seamless if the Keycloak SSO cookie is still
-    // alive, otherwise the sign-in form reappears).
+    // gone; re-run the login flow (seamless if the Cognito hosted UI session
+    // cookie is still alive, otherwise the sign-in form reappears).
     return window.electron.auth.onSessionExpired(runLogin);
   }, [dispatch]);
 

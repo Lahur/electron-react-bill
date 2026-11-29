@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('electron', {
     login: () => ipcRenderer.invoke('auth:login'),
     logout: () => ipcRenderer.invoke('auth:logout'),
     getToken: () => ipcRenderer.invoke('auth:get-token'),
+    getTenantId: () => ipcRenderer.invoke('auth:get-tenant-id'),
     onSessionExpired: (callback) => {
       const listener = () => callback();
       ipcRenderer.on('auth:session-expired', listener);

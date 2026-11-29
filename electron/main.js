@@ -12,7 +12,7 @@ Sentry.init({
   // renderer) are captured automatically. Handled errors thrown inside IPC
   // handlers are forwarded by the `handle()` wrapper below.
   ignoreErrors: [
-    // User closed the Keycloak popup / cancelled sign-in - not a fault.
+    // User closed the Cognito login popup / cancelled sign-in - not a fault.
     'Login window closed before completing sign-in',
   ],
 });
@@ -188,6 +188,7 @@ function createWindow() {
 handle('auth:login', () => authManager.login());
 handle('auth:logout', () => authManager.logout());
 handle('auth:get-token', () => authManager.getToken());
+handle('auth:get-tenant-id', () => authManager.getTenantId());
 
 // Manual "check for updates" trigger for the renderer. The download (if any)
 // runs in the background and surfaces its own restart prompt when ready.
