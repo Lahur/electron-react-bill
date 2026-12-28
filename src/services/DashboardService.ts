@@ -1,6 +1,7 @@
 import type {DashboardSummaryResponse} from "../models/dto/DashboardSummaryResponse";
 import type {DailyTotalResponse} from "../models/dto/DailyTotalResponse";
 import type {MonthlySummaryResponse} from "../models/dto/MonthlySummaryResponse";
+import type {BillStatusChangeResponse} from "../models/dto/BillStatusChangeResponse";
 import {createApiClient} from "./httpClient";
 
 const dashboardApi = createApiClient("/dashboard");
@@ -26,6 +27,11 @@ export const DashboardService = {
     const response = await dashboardApi.get<MonthlySummaryResponse[]>("/monthly-summary", {
       params: { months },
     });
+    return response.data;
+  },
+
+  async getStatusChanges(): Promise<BillStatusChangeResponse[]> {
+    const response = await dashboardApi.get<BillStatusChangeResponse[]>("/status-changes");
     return response.data;
   },
 };

@@ -1,3 +1,4 @@
+import {addStorno} from "../utils/addStorno";
 import type {BillResponse} from "../models/dto/BillResponse.ts";
 import {createAsyncThunk, createSlice} from "@reduxjs/toolkit";
 import {F2BillService} from "../services/F2BillService";
@@ -50,7 +51,7 @@ const b2bSlice = createSlice({
     .addCase(fetchOutgoingBills.fulfilled, (state, action) => { state.bills = action.payload; })
             .addCase(fetchBillsFilter.fulfilled, (state, action) => { state.bills = action.payload; })
             .addCase(createBill.fulfilled, (state, action) => { state.bills = [...state.bills, action.payload]; })
-            .addCase(cancelBill.fulfilled, (state, action) => { state.bills = [...state.bills, action.payload]; })
+            .addCase(cancelBill.fulfilled, (state, action) => { state.bills = addStorno(state.bills, action.payload); })
             .addCase(reviewBill.fulfilled, (state, action) => { state.billReview = action.payload; })
     },});
 

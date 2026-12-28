@@ -1,5 +1,6 @@
 import {createAsyncThunk, createSlice} from "@reduxjs/toolkit";
 import DashboardService from "../../services/DashboardService";
+import type {BillStatusChangeResponse} from "../../models/dto/BillStatusChangeResponse";
 import type {DailyTotalResponse} from "../../models/dto/DailyTotalResponse";
 
 interface DashboardState {
@@ -18,6 +19,7 @@ interface DashboardState {
     salesPaid: number[];
     salesUnpaid: number[];
   };
+  statusChanges: BillStatusChangeResponse[];
 }
 
 const initialState: DashboardState = {
@@ -36,6 +38,7 @@ const initialState: DashboardState = {
     salesPaid: [],
     salesUnpaid: [],
   },
+  statusChanges: [],
 };
 
 const monthYearFormatter = new Intl.DateTimeFormat("hr-HR", { month: "short", year: "numeric" });
@@ -85,6 +88,11 @@ export const fetchStatistics = createAsyncThunk(
   },
 );
 
+export const fetchStatusChanges = createAsyncThunk(
+  "dashboard/fetchStatusChanges",
+  () => DashboardService.getStatusChanges(),
+);
+
 const dashboardSlice = createSlice({
   name: "dashboard",
   initialState,
@@ -99,6 +107,9 @@ const dashboardSlice = createSlice({
       })
       .addCase(fetchStatistics.fulfilled, (state, action) => {
         state.statistics = action.payload;
+      })
+      .addCase(fetchStatusChanges.fulfilled, (state, action) => {
+        state.statusChanges = action.payload;
       });
   },
 });
