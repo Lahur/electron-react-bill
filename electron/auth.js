@@ -15,6 +15,9 @@ const SCOPE = 'openid email profile';
 // this user pool attribute in the ID token; the backend expects it as X-Tenant-Id.
 const TENANT_CLAIM = 'custom:tenant-id';
 
+// The user's Cognito groups, which are their roles. Missing when they are in none.
+const GROUPS_CLAIM = 'cognito:groups';
+
 // Encrypted-at-rest store for the refresh token so a session survives an app
 // restart. safeStorage keys off the OS keychain / DPAPI, so the file is only
 // decryptable by this user on this machine.
@@ -112,6 +115,7 @@ function createAuthManager({ getParentWindow, onSessionExpired }) {
         email: claims.email,
         picture: claims.picture,
         tenantId: tenantId != null ? String(tenantId) : undefined,
+        roles: claims[GROUPS_CLAIM] ?? [],
       };
     }
 

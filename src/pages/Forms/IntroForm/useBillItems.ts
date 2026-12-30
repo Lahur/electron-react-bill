@@ -21,8 +21,12 @@ function createEmptyItem(): BillItemFormState {
  * State for a dynamic list of bill items (BaseBillRequest.items on the backend).
  * `validate` mirrors BillItemRequest constraints: name and description required, base amount > 0.
  */
-export function useBillItems() {
-    const [items, setItems] = useState<BillItemFormState[]>(() => [createEmptyItem()]);
+export function useBillItems(initialItems?: BillItemRequest[]) {
+    const [items, setItems] = useState<BillItemFormState[]>(() =>
+        initialItems?.length
+            ? initialItems.map((item) => ({ ...createEmptyItem(), ...item, baseAmount: String(item.baseAmount) }))
+            : [createEmptyItem()],
+    );
     const [itemErrors, setItemErrors] = useState<Record<number, BillItemErrors>>({});
 
     const setItemField = useCallback((id: number, field: EditableField, value: string) => {

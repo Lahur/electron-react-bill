@@ -9,6 +9,8 @@ export interface ReportBillRequest {
   note?: string;
   buyerOib: string;
   items: BillItemRequest[];
+  /** The backend deletes this draft once the bill is created. */
+  draftId?: string;
   billId: number;
   profile: BillProfile;
   vatCategory: VatCategory;

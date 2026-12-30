@@ -12,7 +12,10 @@ import {resetBusinessEntityCheck} from "../../../slices/BusinessEntitySlice";
 import {createBill, reviewBill} from "../../../slices/B2CBillSlice";
 import type {F1BillRequest} from "../../../models/dto/F1BillRequest";
 import type {BillReviewResponse} from "../../../models/dto/BillReviewResponse";
+import {VatCategory} from "../../../models/enums/VatCategory";
 import {F1TaxRate, f1TaxRateLabels} from "../../../models/enums/F1TaxRate";
+import type {BillDraftResponse} from "../../../models/dto/BillDraftResponse";
+import {billTimeFromDraft, pickerDefaults} from "./draftPrefill.ts";
 import ReviewBill from "./ReviewBill.tsx";
 import BillItemsEditor from "./BillItemsEditor.tsx";
 import {useBillItems} from "./useBillItems.ts";
@@ -53,16 +56,38 @@ const initialFormState: B2CBillFormState = {
     taxRate: "",
 };
 
-export default function B2CBillFormCard({ onCancel }: { onCancel: () => void }) {
+function formFromDraft(draft: BillDraftResponse): B2CBillFormState {
+    return {
+        ...initialFormState,
+        billDate: draft.billDate,
+        billTime: billTimeFromDraft(draft),
+        dueDate: draft.dueDate,
+        buyerName: draft.clientName,
+        buyerAddress: draft.clientAddress,
+        buyerCity: draft.clientCity,
+        buyerPostalCode: draft.clientPostalCode,
+        taxRate: String(draft.vatCategory === VatCategory.Pdv25 ? F1TaxRate.Pdv25 : F1TaxRate.Pdv0),
+    };
+}
+
+export default function B2CBillFormCard({
+    draft,
+    onCancel,
+}: {
+    /** Prefills the form; its client data is used instead of the checked business. */
+    draft?: BillDraftResponse;
+    onCancel: () => void;
+}) {
     const dispatch = useAppDispatch();
     const navigate = useNavigate();
     const business = useAppSelector((state) => state.businessEntity.checkResult);
     const checkedOib = useAppSelector((state) => state.businessEntity.checkedOib);
-    const entity = business?.businessEntity;
+    const entity = draft ? undefined : business?.businessEntity;
 
-    const [form, setForm] = useState<B2CBillFormState>(initialFormState);
+    const [form, setForm] = useState<B2CBillFormState>(() => (draft ? formFromDraft(draft) : initialFormState));
+    const [pickers, setPickers] = useState(() => pickerDefaults(form));
     const [errors, setErrors] = useState<Partial<Record<keyof B2CBillFormState, boolean>>>({});
-    const billItems = useBillItems();
+    const billItems = useBillItems(draft?.items);
     const [submitting, setSubmitting] = useState(false);
     const [submitError, setSubmitError] = useState<string | null>(null);
     const [pendingRequest, setPendingRequest] = useState<F1BillRequest | null>(null);
@@ -115,13 +140,14 @@ export default function B2CBillFormCard({ onCancel }: { onCancel: () => void }) 
             billTime: form.billTime,
             dueDate: form.dueDate,
             note: form.note || undefined,
-            buyerOib: entity ? entity.oib : (checkedOib ?? ""),
+            buyerOib: entity ? entity.oib : (draft?.clientOib ?? checkedOib ?? ""),
             buyerName: entity ? entity.name : form.buyerName,
             buyerAddress: entity ? entity.headquatersAddress : form.buyerAddress,
             buyerCity: entity ? entity.headquatersCity : form.buyerCity,
             buyerPostalCode: entity ? entity.headquatersZip : form.buyerPostalCode,
             taxRate: Number(form.taxRate) as F1TaxRate,
             items: billItems.toRequest(),
+            draftId: draft?.id,
         };
 
         try {
@@ -136,6 +162,8 @@ export default function B2CBillFormCard({ onCancel }: { onCancel: () => void }) 
     };
 
     const handleBack = () => {
+        // The review replaced the form, so the pickers start again from what was entered.
+        setPickers(pickerDefaults(form));
         setPendingRequest(null);
         setBillReview(null);
         setSubmitError(null);
@@ -180,6 +208,7 @@ export default function B2CBillFormCard({ onCancel }: { onCancel: () => void }) 
                                 id="billDate"
                                 label="Datum računa"
                                 placeholder="Odaberite datum računa"
+                                defaultDate={pickers.billDate}
                                 onChange={handleBillDateChange}
                                 error={errors.billDate}
                             />
@@ -194,6 +223,7 @@ export default function B2CBillFormCard({ onCancel }: { onCancel: () => void }) 
                                 placeholder="Odaberite vrijeme računa"
                                 noCalendar
                                 enableTime
+                                defaultDate={pickers.billTime}
                                 onChange={handleBillTimeChange}
                                 error={errors.billTime}
                             />
@@ -208,6 +238,7 @@ export default function B2CBillFormCard({ onCancel }: { onCancel: () => void }) 
                             id="dueDate"
                             label="Datum dospijeća"
                             placeholder="Odaberite datum dospijeća"
+                            defaultDate={pickers.dueDate}
                             onChange={handleDueDateChange}
                             error={errors.dueDate}
                         />

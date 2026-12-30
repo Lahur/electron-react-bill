@@ -5,6 +5,7 @@ export interface AuthUser {
   email?: string;
   picture?: string;
   tenantId?: string;
+  roles?: string[];
 }
 
 interface AuthState {

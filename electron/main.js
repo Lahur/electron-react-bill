@@ -34,7 +34,10 @@ function handle(channel, listener) {
   });
 }
 
-require('dotenv').config({ path: path.join(__dirname, '../.env') });
+// The first file wins, like in Vite: .env.local overrides .env, but only in development.
+require('dotenv').config({
+  path: (app.isPackaged ? ['.env'] : ['.env.local', '.env']).map((file) => path.join(__dirname, '..', file)),
+});
 
 const isDev = !app.isPackaged;
 const apiBaseUrl = process.env.VITE_API_BASE_URL;

@@ -6,3 +6,10 @@ export const BillType = {
 } as const;
 
 export type BillType = (typeof BillType)[keyof typeof BillType];
+
+export const billTypeLabels: Record<BillType, string> = {
+  [BillType.F1_BILL]: "B2C račun",
+  [BillType.F2_BILL]: "B2B račun",
+  [BillType.F2_REPORT]: "B2B prijava",
+  [BillType.INGOING_BILL]: "Ulazni račun",
+};

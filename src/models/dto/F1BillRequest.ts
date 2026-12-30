@@ -8,6 +8,8 @@ export interface F1BillRequest {
   note?: string;
   buyerOib: string;
   items: BillItemRequest[];
+  /** The backend deletes this draft once the bill is created. */
+  draftId?: string;
   buyerName: string;
   buyerAddress: string;
   buyerCity: string;

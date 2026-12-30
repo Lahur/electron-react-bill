@@ -4,7 +4,8 @@ import type {BillItemRequest} from "./BillItemRequest";
 
 export interface BillReviewResponse {
   billNumber: string;
-  profile: BillProfile;
+  /** Bill drafts have no profile. */
+  profile?: BillProfile | null;
   billDate: string;
   billTime: string;
   dueDate: string;

@@ -1,5 +1,7 @@
 import {useState} from "react";
 import {Link} from "react-router";
+import {useAppSelector} from "../app/hooks";
+import {ADMINISTRATION_ROLES, hasAnyRole} from "../app/roles";
 import {useSidebarState} from "../hooks/useSidebarState";
 import {ThemeToggleButton} from "../components/header/ThemeToggleButton";
 import SelectedReportsDropdown from "../components/header/SelectedReportsDropdown";
@@ -8,6 +10,8 @@ import UserDropdown from "../components/header/UserDropdown";
 export default function AppHeader() {
   const [isApplicationMenuOpen, setApplicationMenuOpen] = useState(false);
   const { isMobileOpen, toggleSidebar, toggleMobileSidebar } = useSidebarState();
+
+  const canSendDocuments = useAppSelector((state) => hasAnyRole(state.auth.user?.roles, ADMINISTRATION_ROLES));
 
   const handleToggle = () => {
     if (window.innerWidth >= 1024) {
@@ -74,7 +78,7 @@ export default function AppHeader() {
         >
           <div className="flex items-center gap-2 2xsm:gap-3">
             <ThemeToggleButton />
-            <SelectedReportsDropdown />
+            {canSendDocuments && <SelectedReportsDropdown />}
           </div>
           <UserDropdown />
         </div>

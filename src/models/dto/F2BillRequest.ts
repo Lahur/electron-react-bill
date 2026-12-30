@@ -9,6 +9,8 @@ export interface F2BillRequest {
   note?: string;
   buyerOib: string;
   items: BillItemRequest[];
+  /** The backend deletes this draft once the bill is created. */
+  draftId?: string;
   vatCategory: VatCategory;
   billId: number;
   profile: BillProfile;

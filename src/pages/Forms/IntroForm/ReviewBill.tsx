@@ -2,6 +2,7 @@ import ComponentCard from "../../../components/common/ComponentCard.tsx";
 import {Button} from "@/components/ui/button";
 import type {BillReviewResponse} from "../../../models/dto/BillReviewResponse.ts";
 import {billProfileLabels} from "../../../models/enums/BillProfile";
+import {type BillType, billTypeLabels} from "../../../models/enums/BillType";
 import {vatCategoryLabels} from "../../../models/enums/VatCategory";
 
 function Field({ label, value }: { label: string; value?: string | number | null }) {
@@ -49,27 +50,39 @@ function formatTime(time: string): string {
 }
 
 export default function ReviewBill({
+    title = "Pregled računa",
+    billType,
     billReview,
+    confirmLabel = "Potvrdi",
     onConfirm,
     onBack,
-    submitting,
+    submitting = false,
     submitError,
 }: {
+    title?: string;
+    /** Only given for bill drafts: shown instead of the profile, which they don't have. */
+    billType?: BillType;
     billReview: BillReviewResponse;
-    onConfirm: () => void;
+    confirmLabel?: string;
+    /** Without it there is only the back button. */
+    onConfirm?: () => void;
     onBack: () => void;
-    submitting: boolean;
-    submitError: string | null;
+    submitting?: boolean;
+    submitError?: string | null;
 }) {
     return (
-        <ComponentCard title="Pregled računa">
+        <ComponentCard title={title}>
             <Section title="Podaci o računu" divider={false}>
                 <Field label="Broj računa" value={billReview.billNumber} />
-                <Field label="Profil" value={billProfileLabels[billReview.profile]} />
+                {billType ? (
+                    <Field label="Vrsta računa" value={billTypeLabels[billType]} />
+                ) : (
+                    <Field label="Profil" value={billReview.profile && billProfileLabels[billReview.profile]} />
+                )}
                 <Field label="Datum računa" value={formatDate(billReview.billDate)} />
                 <Field label="Vrijeme računa" value={formatTime(billReview.billTime)} />
                 <Field label="Datum dospijeća" value={formatDate(billReview.dueDate)} />
-                <Field label="Referenca" value={billReview.orderNumber} />
+                <Field label={billType ? "Narudžbenica" : "Referenca"} value={billReview.orderNumber} />
             </Section>
 
             <Section title="Kupac">
@@ -117,9 +130,11 @@ export default function ReviewBill({
                 <Button type="button" size="sm" variant="outline" onClick={onBack} disabled={submitting}>
                     Natrag
                 </Button>
-                <Button type="button" size="sm" className="ml-auto" onClick={onConfirm} disabled={submitting}>
-                    Potvrdi
-                </Button>
+                {onConfirm && (
+                    <Button type="button" size="sm" className="ml-auto" onClick={onConfirm} disabled={submitting}>
+                        {confirmLabel}
+                    </Button>
+                )}
             </div>
         </ComponentCard>
     );

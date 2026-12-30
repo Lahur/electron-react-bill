@@ -1,12 +1,15 @@
 import {type ReactNode, useEffect, useRef, useState} from "react";
 import {Link, useLocation} from "react-router";
 import {BoxLineIcon, ChevronDownIcon, DocsIcon, GridIcon, HorizontalDotsIcon} from "../icons";
+import {useAppSelector} from "../app/hooks";
+import {ADMINISTRATION_ROLES, DRAFT_CREATE_ROLES, DRAFT_VIEW_ROLES, hasAnyRole, type Role} from "../app/roles";
 import {useSidebarState} from "../hooks/useSidebarState";
 
 type NavItem = {
   name: string;
   icon: ReactNode;
-  subItems: { name: string; path: string }[];
+  // Shown to ADMINISTRATION_ROLES unless the item names its own roles.
+  subItems: { name: string; path: string; roles?: Role[] }[];
 };
 
 const navItems: NavItem[] = [
@@ -20,6 +23,8 @@ const navItems: NavItem[] = [
     name: "Računi",
     subItems: [
       { name: "Novi", path: "/bills/new" },
+      { name: "Nova skica", path: "/bills/draft/new", roles: DRAFT_CREATE_ROLES },
+      { name: "Skice", path: "/bills/drafts", roles: DRAFT_VIEW_ROLES },
       { name: "B2B Izlazni računi", path: "/bills/outgoing/b2b" },
       { name: "B2C Izlazni računi", path: "/bills/outgoing/b2c" },
       { name: "B2B Prijava računa", path: "/bills/outgoing/b2b-report" },
@@ -50,6 +55,13 @@ export default function AppSidebar() {
   const { isExpanded, isMobileOpen, isHovered, setHovered, openSubmenuIndex, toggleSubmenu } =
     useSidebarState();
   const location = useLocation();
+  const userRoles = useAppSelector((state) => state.auth.user?.roles);
+  const visibleNavItems = navItems
+    .map((nav) => ({
+      ...nav,
+      subItems: nav.subItems.filter((item) => hasAnyRole(userRoles, item.roles ?? ADMINISTRATION_ROLES)),
+    }))
+    .filter((nav) => nav.subItems.length > 0);
 
   const [subMenuHeight, setSubMenuHeight] = useState<Record<number, number>>({});
   const subMenuRefs = useRef<Record<number, HTMLDivElement | null>>({});
@@ -100,7 +112,7 @@ export default function AppSidebar() {
                 {showLabels ? "Izbornik" : <HorizontalDotsIcon className="size-6" />}
               </h2>
               <ul className="flex flex-col gap-4">
-                {navItems.map((nav, index) => (
+                {visibleNavItems.map((nav, index) => (
                   <li key={nav.name}>
                     <button
                       onClick={() => toggleSubmenu(index)}

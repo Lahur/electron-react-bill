@@ -15,6 +15,8 @@ import type {BillReviewResponse} from "../../../models/dto/BillReviewResponse";
 import {BillProfile, billProfileLabels} from "../../../models/enums/BillProfile";
 import {VatCategory, vatCategoryLabels} from "../../../models/enums/VatCategory";
 import {DocsIcon} from "../../../icons";
+import type {BillDraftResponse} from "../../../models/dto/BillDraftResponse";
+import {billIdFromDraft, billTimeFromDraft, pickerDefaults} from "./draftPrefill.ts";
 import ReviewBill from "./ReviewBill.tsx";
 import BillItemsEditor from "./BillItemsEditor.tsx";
 import {useBillItems} from "./useBillItems.ts";
@@ -65,15 +67,39 @@ const initialBillFormState: BillFormState = {
     vatCategory: "",
 };
 
-export default function B2BBillFormCard({ onCancel }: { onCancel: () => void }) {
+function formFromDraft(draft: BillDraftResponse): BillFormState {
+    return {
+        ...initialBillFormState,
+        billDate: draft.billDate,
+        billTime: billTimeFromDraft(draft),
+        dueDate: draft.dueDate,
+        buyerName: draft.clientName,
+        buyerAddress: draft.clientAddress,
+        buyerCity: draft.clientCity,
+        buyerPostalCode: draft.clientPostalCode,
+        billId: billIdFromDraft(draft),
+        orderNumber: draft.orderNumber ?? "",
+        vatCategory: draft.vatCategory,
+    };
+}
+
+export default function B2BBillFormCard({
+    draft,
+    onCancel,
+}: {
+    /** Prefills the form; its client data is used instead of the checked business. */
+    draft?: BillDraftResponse;
+    onCancel: () => void;
+}) {
     const dispatch = useAppDispatch();
     const navigate = useNavigate();
     const business = useAppSelector((state) => state.businessEntity.checkResult);
     const checkedOib = useAppSelector((state) => state.businessEntity.checkedOib);
-    const entity = business?.businessEntity;
+    const entity = draft ? undefined : business?.businessEntity;
 
-    const [form, setForm] = useState<BillFormState>(initialBillFormState);
-    const billItems = useBillItems();
+    const [form, setForm] = useState<BillFormState>(() => (draft ? formFromDraft(draft) : initialBillFormState));
+    const [pickers, setPickers] = useState(() => pickerDefaults(form));
+    const billItems = useBillItems(draft?.items);
     const [errors, setErrors] = useState<Partial<Record<keyof BillFormState, boolean>>>({});
     const [submitting, setSubmitting] = useState(false);
     const [submitError, setSubmitError] = useState<string | null>(null);
@@ -140,13 +166,14 @@ export default function B2BBillFormCard({ onCancel }: { onCancel: () => void }) 
             dueDate: form.dueDate,
             note: form.note || undefined,
             orderNumber: form.orderNumber || undefined,
-            buyerOib: entity ? entity.oib : (checkedOib ?? ""),
+            buyerOib: entity ? entity.oib : (draft?.clientOib ?? checkedOib ?? ""),
             buyerName: entity ? entity.name : form.buyerName,
             buyerAddress: entity ? entity.headquatersAddress : form.buyerAddress,
             buyerCity: entity ? entity.headquatersCity : form.buyerCity,
             buyerPostalCode: entity ? entity.headquatersZip : form.buyerPostalCode,
             vatCategory: form.vatCategory as VatCategory,
             items: billItems.toRequest(),
+            draftId: draft?.id,
         };
 
         try {
@@ -161,6 +188,8 @@ export default function B2BBillFormCard({ onCancel }: { onCancel: () => void }) 
     };
 
     const handleBack = () => {
+        // The review replaced the form, so the pickers start again from what was entered.
+        setPickers(pickerDefaults(form));
         setPendingRequest(null);
         setBillReview(null);
         setSubmitError(null);
@@ -228,6 +257,7 @@ export default function B2BBillFormCard({ onCancel }: { onCancel: () => void }) 
                                 id="billDate"
                                 label="Datum računa"
                                 placeholder="Odaberite datum računa"
+                                defaultDate={pickers.billDate}
                                 onChange={handleBillDateChange}
                                 error={errors.billDate}
                             />
@@ -242,6 +272,7 @@ export default function B2BBillFormCard({ onCancel }: { onCancel: () => void }) 
                                 placeholder="Odaberite vrijeme računa"
                                 noCalendar
                                 enableTime
+                                defaultDate={pickers.billTime}
                                 onChange={handleBillTimeChange}
                                 error={errors.billTime}
                             />
@@ -257,6 +288,7 @@ export default function B2BBillFormCard({ onCancel }: { onCancel: () => void }) 
                                 id="dueDate"
                                 label="Datum dospijeća"
                                 placeholder="Odaberite datum dospijeća"
+                                defaultDate={pickers.dueDate}
                                 onChange={handleDueDateChange}
                                 error={errors.dueDate}
                             />
