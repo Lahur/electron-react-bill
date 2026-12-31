@@ -83,6 +83,7 @@ export default function BillStatusChangesCard() {
               >
                 {change.fullBillId}
               </Link>
+              <p className="text-gray-700 text-theme-sm dark:text-gray-300">{change.clientName}</p>
               <p className="text-gray-500 text-theme-xs dark:text-gray-400">{billTypeLabels[change.billType]}</p>
             </div>
             <div className="flex flex-wrap items-center gap-2 text-gray-500 dark:text-gray-400">
